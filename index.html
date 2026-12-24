@@ -69,7 +69,6 @@
                  align-self:center;background:rgba(255,255,255,.9)}
   #dialog.ending #dialogText{font-size:16.5px}
 
-  /* ===== 卡片放大：16:9 图铺满屏幕 ===== */
   #cardOverlay{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;
                background:rgba(3,6,16,.88);cursor:pointer;padding:14px}
   #cardOverlay[hidden]{display:none}
@@ -185,7 +184,10 @@ var cardOpen = false;
 var ANIM_DIRS = ['assets/animations/','animations/','assets/',''];
 var CARD_DIRS = ['assets/cards/','cards/','assets/',''];
 var VIDEO_EXTS = ['webm','mp4'];
+var IMAGE_EXTS = ['gif','jpg','jpeg','png','webp'];
 var CARD_EXTS  = ['png','jpg','jpeg','webp'];
+var VIDEO_RE = /\.(mp4|webm|mov|m4v)$/i;
+var IMAGE_RE = /\.(gif|jpg|jpeg|png|webp)$/i;
 
 /* ================= 文本 ================= */
 var TXT_SSS01 = [
@@ -251,7 +253,7 @@ var NODES = {
   },
 
   act1: {
-    anim: ['act1_door_knock','act1','door_knock'],
+    anim: ['act1_door_knock.jpg','act1_door_knock','act1','door_knock'],
     text: '这是一个普通的12月24号，你突然听到了一阵敲门声。你有些困惑地准备去查看。',
     options: [
       { label:'A. 从猫眼看一下是谁', to:'side2' },
@@ -261,7 +263,7 @@ var NODES = {
   },
 
   side2: {
-    anim: ['side2_peephole','side2','peephole'],
+    anim: ['side2_peephole.webm.mp4','side2_peephole','side2','peephole'],
     text: '你看到了绿色的面容在猫眼里涌动，那双黑色的眼睛很不聪明地转动着。你在思考：',
     options: [
       { label:'A. 我去！欧邻国！【所有人现实侦查一下手机的连胜是否在继续！】', to:'transition1' },
@@ -272,21 +274,21 @@ var NODES = {
   },
 
   transition1: {
-    anim: ['side2_peephole','side2','peephole'],
+    anim: ['side2_peephole.webm.mp4','side2_peephole','side2','peephole'],
     text: '你决定开门确认一下。',
     auto: 'branch3', autoDelay: 1800,
     options: [ { label:'继续 →', to:'branch3' } ]
   },
 
   branch3: {
-    anim: ['branch3_tree_intro','branch3_intro','branch3'],
+    anim: ['branch3_tree_intro.mp4','branch3_tree_intro','branch3_intro','branch3'],
     envelope: true,
     text: 'Hi，你也许还记得圣诞老人树。它已经退休了，在某个北极的雪屋里喝着可可看着电视呢。圣诞工厂也算是国际性大企业，开始使用仿生树人作为新的劳动力了。你瞧，我就是圣诞老人新推出的圣诞使者——圣诞小伙树~这里有你的一封信。',
     options: []
   },
 
   branch4: {
-    anim: ['branch4_read_letter','branch4','read_letter'],
+    anim: ['branch4_read_letter.webm.mp4','branch4_read_letter','branch4','read_letter'],
     text: '雪已经停了，它站在你面前看着你，有些无聊，已经开始测试它的电子识别器，眼睛一睁一闭的非常笨蛋。',
     options: [
       { label:'A. 谢谢你圣诞小伙树！你可以走了', to:'HE-01' },
@@ -299,7 +301,7 @@ var NODES = {
   },
 
   branch5: {
-    anim: ['branch5_adopt_request','branch5','adopt_request'],
+    anim: ['branch5_adopt_request.mp4','branch5_adopt_request','branch5','adopt_request'],
     text: '圣诞节的雪夜实在太漫长太寒冷，即便对于机器人来说，也有些太迷茫的孤独了。而你的房子如此温暖，洋溢着苹果红酒汤的暖洋洋的甜味，是一种幸福的氛围。它太想留下了。它抬头看着你，等待你的判决：',
     options: [
       { label:'A. 来吧！', to:'HE-02' },
@@ -309,71 +311,100 @@ var NODES = {
   }
 };
 
-/* ================= 动画加载（多目录 × 多后缀 自动探测） ================= */
+/* ================= 动画加载（支持精确文件名 / 双后缀 / 静态图） ================= */
 var animToken = 0;
 
 function setAnimation(bases){
   var token = ++animToken;
+
   animEl.onerror = null;
+  animEl.onloadeddata = null;
   animEl.pause();
   animEl.removeAttribute('src');
   animEl.load();
   animEl.hidden = true;
+
   gifLayer.onerror = null;
+  gifLayer.onload = null;
   gifLayer.hidden = true;
   gifLayer.removeAttribute('src');
+
   screenFallback.hidden = true;
 
   if (!bases) return;
   if (typeof bases === 'string') bases = [bases];
 
-  var vids = [], gifs = [];
+  var queue = [];
+
   bases.forEach(function(b){
+    var hasExt = VIDEO_RE.test(b) || IMAGE_RE.test(b);
     ANIM_DIRS.forEach(function(d){
-      VIDEO_EXTS.forEach(function(ext){ vids.push(d + b + '.' + ext); });
+      if (hasExt){
+        if (VIDEO_RE.test(b)) queue.push({ type:'video', src:d + b });
+        else queue.push({ type:'image', src:d + b });
+      } else {
+        VIDEO_EXTS.forEach(function(ext){
+          queue.push({ type:'video', src:d + b + '.' + ext });
+        });
+        IMAGE_EXTS.forEach(function(ext){
+          queue.push({ type:'image', src:d + b + '.' + ext });
+        });
+      }
     });
   });
-  bases.forEach(function(b){
-    ANIM_DIRS.forEach(function(d){ gifs.push(d + b + '.gif'); });
-  });
 
-  var vi = 0, gi = 0;
+  var qi = 0;
 
   function fail(){
     if (token !== animToken) return;
     screenFallback.hidden = false;
-    screenFallback.textContent = '（未找到动画）' + bases[0] + ' —— 请放到 assets/animations/';
-    console.warn('[动画缺失] 尝试过 ' + bases[0] + ' 的 webm/mp4/gif');
+    screenFallback.textContent = '（未找到动画/图片）' + bases[0] + ' —— 请放到 assets/animations/';
+    console.warn('[动画缺失] 尝试过 ' + bases[0]);
   }
-  function nextGif(){
+
+  function next(){
     if (token !== animToken) return;
-    if (gi >= gifs.length){ fail(); return; }
-    var src = gifs[gi++];
-    gifLayer.onload = function(){
-      if (token !== animToken) return;
-      animEl.hidden = true; gifLayer.hidden = false;
-      console.log('[动画] 已加载 ' + src);
-    };
-    gifLayer.onerror = function(){ gifLayer.hidden = true; nextGif(); };
-    gifLayer.hidden = true;
-    gifLayer.src = src;
+    if (qi >= queue.length){ fail(); return; }
+
+    var item = queue[qi++];
+
+    if (item.type === 'video'){
+      animEl.onerror = function(){
+        animEl.hidden = true;
+        animEl.pause();
+        next();
+      };
+      animEl.onloadeddata = function(){
+        if (token !== animToken) return;
+        gifLayer.hidden = true;
+        animEl.hidden = false;
+        console.log('[动画] 已加载 ' + item.src);
+        var p = animEl.play();
+        if (p && p.catch) p.catch(function(){});
+      };
+      animEl.hidden = true;
+      animEl.src = item.src;
+      animEl.load();
+      var p = animEl.play();
+      if (p && p.catch) p.catch(function(){});
+    } else {
+      gifLayer.onload = function(){
+        if (token !== animToken) return;
+        animEl.pause();
+        animEl.hidden = true;
+        gifLayer.hidden = false;
+        console.log('[图片] 已加载 ' + item.src);
+      };
+      gifLayer.onerror = function(){
+        gifLayer.hidden = true;
+        next();
+      };
+      gifLayer.hidden = true;
+      gifLayer.src = item.src;
+    }
   }
-  function nextVideo(){
-    if (token !== animToken) return;
-    if (vi >= vids.length){ nextGif(); return; }
-    var src = vids[vi++];
-    animEl.onerror = function(){ animEl.hidden = true; nextVideo(); };
-    animEl.onloadeddata = function(){
-      if (token !== animToken) return;
-      console.log('[动画] 已加载 ' + src);
-    };
-    animEl.hidden = false;
-    animEl.src = src;
-    animEl.load();
-    var p = animEl.play();
-    if (p && p.catch) p.catch(function(){});
-  }
-  nextVideo();
+
+  next();
 }
 
 /* ================= 节点渲染 ================= */
@@ -424,7 +455,7 @@ function exitEndingMode(){
   screenWrap.hidden = false;
 }
 
-/* ================= 成就展示（可点击看原因） ================= */
+/* ================= 成就展示 ================= */
 function renderAchievements(){
   var got = [];
   ACH.forEach(function(a){ if (runUnlocked[a.id]) got.push(a); });
@@ -668,19 +699,16 @@ function buildEndingCard(endingId){
   c.width = W; c.height = H;
   var g = c.getContext('2d');
 
-  // 背景
   var grad = g.createLinearGradient(0, 0, W, H);
   grad.addColorStop(0, '#0a1230'); grad.addColorStop(.55, '#12204a'); grad.addColorStop(1, '#1a2b58');
   g.fillStyle = grad; g.fillRect(0, 0, W, H);
 
   var rnd = mulberry32(20261224);
-  // 像素雪
   for (var i = 0; i < 520; i++){
     var x = rnd() * W, y = rnd() * H, s = 1 + Math.floor(rnd() * 4);
     g.fillStyle = 'rgba(255,255,255,' + (0.10 + rnd() * 0.5).toFixed(2) + ')';
     g.fillRect(Math.round(x), Math.round(y), s, s);
   }
-  // 黄色小星星
   g.strokeStyle = 'rgba(255,216,94,.85)'; g.lineWidth = 3;
   for (var j = 0; j < 14; j++){
     var sx = 60 + rnd() * (W - 120), sy = 40 + rnd() * (H - 80), r = 6 + rnd() * 10;
@@ -690,7 +718,6 @@ function buildEndingCard(endingId){
 
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
 
-  // 玩家名（顶部小标签，不再有那行标题小字）
   g.font = '500 28px ' + FONT;
   var chip = '玩家 · ' + (playerName || '？');
   var cw = g.measureText(chip).width + 64;
@@ -698,17 +725,14 @@ function buildEndingCard(endingId){
   rr(g, cx - cw / 2, 70, cw, 58, 29); g.fill();
   g.fillStyle = '#dfe9ff'; g.fillText(chip, cx, 109);
 
-  // 结局编号
   g.fillStyle = '#ffd85e'; g.font = '800 96px ' + FONT;
   g.fillText(e.code, cx, 262);
 
-  // 结局名称
   g.fillStyle = '#ffffff'; g.font = '700 44px ' + FONT;
   var nameLines = wrapLines(g, e.name, W - padX * 2 - 20);
   var y = 326;
   nameLines.forEach(function(l){ g.fillText(l, cx, y); y += 58; });
 
-  // 正文面板
   var panelTop = y - 16;
   var panelBottom = H - 260;
   var panelH = panelBottom - panelTop;
@@ -733,7 +757,6 @@ function buildEndingCard(endingId){
   var ty = panelTop + 64 + chosen.size;
   chosen.lines.forEach(function(l){ g.fillText(l, panelX + 50, ty); ty += chosen.lh; });
 
-  // 成就行
   var got = [];
   ACH.forEach(function(a){ if (runUnlocked[a.id]) got.push(a); });
 
@@ -753,7 +776,6 @@ function buildEndingCard(endingId){
   var ay = panelBottom + 100;
   nl.slice(0, 2).forEach(function(l){ g.fillText(l, padX, ay); ay += 40; });
 
-  // 页脚
   g.textAlign = 'center';
   g.font = '400 24px ' + FONT; g.fillStyle = 'rgba(150,175,220,.65)';
   var d = new Date();
