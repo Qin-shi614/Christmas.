@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>圣诞小伙树 · 圣诞互动剧场</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;min-height:100%;color:#eaf1ff;overflow-x:hidden;
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,-apple-system,sans-serif;
+    background:
+      radial-gradient(1100px 700px at 15% -10%,#1c2c5e 0%,rgba(28,44,94,0) 60%),
+      radial-gradient(900px 600px at 110% 110%,#16244e 0%,rgba(22,36,78,0) 55%),
+      #070c1c;}
+  #snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+  .topbar{position:fixed;top:14px;right:16px;display:flex;gap:10px;z-index:20}
+  .chip{font:inherit;font-size:13px;color:#dfe9ff;cursor:pointer;padding:7px 12px;border-radius:999px;
+        background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(6px)}
+  .chip:hover{background:rgba(255,255,255,.2)}
+
+  #stage{position:relative;z-index:1;display:flex;gap:26px;justify-content:center;align-items:stretch;
+         padding:70px 26px 26px;max-width:1320px;margin:0 auto}
+  #screenWrap{position:relative;flex:0 0 auto;aspect-ratio:1/1;height:min(78vh,46vw);
+              border-radius:18px;overflow:hidden;background:#0d1630;cursor:pointer;
+              box-shadow:0 20px 60px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.06)}
+  #anim,#gifLayer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#0d1630}
+  #anim{display:block}
+  #gifLayer{pointer-events:none}
+  .fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
+            padding:20px;font-size:14px;color:#9fb2d8;letter-spacing:.5px;
+            background:repeating-linear-gradient(45deg,#0e1730,#0e1730 14px,#111c3a 14px,#111c3a 28px)}
+  #envelopeBtn{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);font:inherit;font-size:15px;
+               padding:10px 18px;border-radius:999px;cursor:pointer;border:none;color:#243;
+               background:rgba(255,255,255,.92);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+
+  #dialog{flex:1 1 auto;min-width:0;min-height:0;max-width:520px;display:flex;
+          background:rgba(255,255,255,.86);color:#333;border-radius:20px;padding:22px 22px 20px;
+          box-shadow:0 20px 60px rgba(0,0,0,.45),inset 0 0 0 2px rgba(255,255,255,.55);
+          transition:transform .55s cubic-bezier(.22,.68,.35,1),max-width .35s ease,width .35s ease,max-height .35s ease}
+  #scrollBox{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:6px;cursor:grab;scrollbar-width:thin}
+  #scrollBox.grabbing{cursor:grabbing;user-select:none}
+  #dialogText{margin:0;font-size:16px;line-height:1.85;white-space:pre-wrap}
+
+  #achBox{margin-top:16px;padding-top:14px;border-top:1px dashed #b9c5dd}
+  .achHead{font-size:15px;font-weight:700;color:#2c3a55}
+  .achHead .achTotal{float:right;font-weight:400;color:#6b7c9c;font-size:12.5px}
+  #achList{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+  #achList li{font-size:13px;line-height:1.4;padding:5px 11px;border-radius:999px;color:#2c3a55;
+              background:rgba(255,255,255,.72);border:1px solid #b9c9e4;cursor:pointer;
+              transition:background .15s,border-color .15s,transform .15s}
+  #achList li:hover{background:#fff;border-color:#3d5c99;transform:translateY(-1px)}
+  #achList li.active{background:#ffe9a8;border-color:#d9a93b;color:#3a2f10}
+  #achList li.empty{opacity:.6;border-style:dashed;cursor:default}
+  #achList li.empty:hover{transform:none;background:rgba(255,255,255,.72);border-color:#b9c9e4}
+  #achDetail{margin-top:10px;font-size:13.5px;line-height:1.65;color:#2c3a55;
+             background:rgba(255,255,255,.82);border-left:3px solid #d9a93b;
+             border-radius:0 8px 8px 0;padding:9px 12px}
+  .achHint{margin-top:8px;font-size:12.5px;color:#7b8aa6}
+
+  #options{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+  .opt{font:inherit;font-size:15px;line-height:1.6;text-align:left;cursor:pointer;color:#22304d;
+       background:rgba(255,255,255,.72);border:1.5px solid #7d92bd;border-radius:14px;padding:11px 14px;
+       transition:transform .15s,background .15s,border-color .15s}
+  .opt:hover{background:#fff;border-color:#3d5c99;transform:translateY(-1px)}
+  .opt.ghost{align-self:flex-start;border-style:dashed;color:#5a6a86}
+
+  #dialog.ending{width:min(680px,88vw);max-width:min(680px,88vw);max-height:70vh;height:auto;
+                 align-self:center;background:rgba(255,255,255,.9)}
+  #dialog.ending #dialogText{font-size:16.5px}
+
+  /* ===== 卡片放大：16:9 图铺满屏幕 ===== */
+  #cardOverlay{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;
+               background:rgba(3,6,16,.88);cursor:pointer;padding:14px}
+  #cardOverlay[hidden]{display:none}
+  .cardInner{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+             width:100%;height:100%}
+  #cardImg{display:block;max-width:96vw;max-height:82vh;width:auto;height:auto;
+           border-radius:16px;background:#fff;object-fit:contain;
+           box-shadow:0 30px 90px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.08)}
+  #cardFallback{width:min(96vw,1400px);max-height:82vh;aspect-ratio:16/9;border-radius:16px;
+                display:flex;align-items:center;justify-content:center;font-size:36px;color:#2b3a5c;
+                background:rgba(255,255,255,.94)}
+  .cardHint{color:#cfd9ee;font-size:13px;letter-spacing:1px;text-align:center}
+
+  #previewOverlay{position:fixed;inset:0;z-index:40;background:rgba(4,8,20,.86);
+                  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
+  #previewOverlay[hidden]{display:none}
+  #previewImg{max-width:min(88vw,520px);max-height:68vh;border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+  .previewBtns{display:flex;gap:12px}
+  .previewBtns a,.previewBtns button{font:inherit;font-size:14px;padding:9px 16px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:#eaf1ff;text-decoration:none;cursor:pointer}
+
+  @media (max-width:900px){
+    #stage{flex-direction:column;align-items:center;padding:64px 14px 20px;gap:18px}
+    #screenWrap{height:min(56vh,92vw)}
+    #dialog{max-width:92vw;width:92vw}
+    #dialog.ending{width:92vw;max-width:92vw}
+    #cardImg{max-width:98vw;max-height:78vh}
+  }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+
+<div class="topbar">
+  <button id="muteBtn" class="chip">🔊 音乐</button>
+  <button id="restartBtn" class="chip">↻ 重来</button>
+</div>
+
+<main id="stage">
+  <div id="screenWrap">
+    <video id="anim" muted playsinline loop preload="auto"></video>
+    <img id="gifLayer" alt="" hidden>
+    <div id="screenFallback" class="fallback" hidden></div>
+    <button id="envelopeBtn" hidden>✉ 拆开信封</button>
+  </div>
+
+  <section id="dialog">
+    <div id="scrollBox">
+      <p id="dialogText"></p>
+      <div id="achBox" hidden>
+        <div class="achHead">本次成就 <span id="achRunCount">0 / 8</span>
+          <span class="achTotal" id="achTotal"></span></div>
+        <ul id="achList"></ul>
+        <div id="achDetail" hidden></div>
+        <div class="achHint" id="achHint" hidden>点一下成就，看看是怎么拿到的</div>
+      </div>
+      <div id="options"></div>
+    </div>
+  </section>
+</main>
+
+<div id="cardOverlay" hidden>
+  <div class="cardInner">
+    <img id="cardImg" alt="卡片">
+    <div id="cardFallback" hidden></div>
+    <p class="cardHint">点击任意处继续 · 手机横屏看更大</p>
+  </div>
+</div>
+
+<div id="previewOverlay" hidden>
+  <img id="previewImg" alt="结局卡片">
+  <div class="previewBtns">
+    <a id="downloadLink" download>⬇ 保存图片</a>
+    <button id="previewClose">关闭</button>
+  </div>
+  <p class="cardHint">手机：长按图片保存 · 电脑：点上面按钮下载</p>
+</div>
+
+<audio id="bgm" loop preload="auto">
+  <source src="assets/audio/jingle_bells_instrumental.mp3">
+  <source src="assets/audio/jingle_bells_instrumental.m4a">
+  <source src="assets/audio/jingle_bells_instrumental.ogg">
+  <source src="audio/jingle_bells_instrumental.mp3">
+  <source src="jingle_bells_instrumental.mp3">
+</audio>
+
+<script>
+(function(){
+'use strict';
+
+/* ================= 元素 ================= */
+var $ = function(id){ return document.getElementById(id); };
+var screenWrap = $('screenWrap'), dialog = $('dialog'), scrollBox = $('scrollBox');
+var dialogText = $('dialogText'), optionsEl = $('options');
+var animEl = $('anim'), gifLayer = $('gifLayer'), screenFallback = $('screenFallback');
+var envelopeBtn = $('envelopeBtn'), cardOverlay = $('cardOverlay'), cardImg = $('cardImg');
+var cardFallback = $('cardFallback'), bgm = $('bgm'), muteBtn = $('muteBtn'), restartBtn = $('restartBtn');
+var achBox = $('achBox'), achList = $('achList'), achRunCount = $('achRunCount'), achTotal = $('achTotal');
+var achDetail = $('achDetail'), achHint = $('achHint');
+var previewOverlay = $('previewOverlay'), previewImg = $('previewImg');
+var downloadLink = $('downloadLink'), previewClose = $('previewClose');
+
+/* ================= 状态 ================= */
+var playerName = null;
+var affection = 0;
+var forceBranch5 = false;
+var fromBranch4B = false;
+var currentNode = 'nameSelect';
+var autoTimer = null;
+var cardOpen = false;
+
+/* ================= 路径 / 后缀候选（自动探测） ================= */
+var ANIM_DIRS = ['assets/animations/','animations/','assets/',''];
+var CARD_DIRS = ['assets/cards/','cards/','assets/',''];
+var VIDEO_EXTS = ['webm','mp4'];
+var CARD_EXTS  = ['png','jpg','jpeg','webp'];
+
+/* ================= 文本 ================= */
+var TXT_SSS01 = [
+'SSS级别的好结局：作者来了。',
+'好感动，竟然真的会有人选这个，呵呵呵呵呵！！那还说什么了。秦时好感度满分了好吗？这个圣诞小伙树给你了，圣诞老人我也抓过来给你了，圣诞老人树也给你。喜不喜欢我的情景安排！明年会继续完善哦哈哈哈哈哈哈。今年时间有点不够，制作粗糙，感谢游玩！',
+'希望有给你们带来一点点的娱乐性！今年作者在进行大事件可能没有什么有趣的议题和蓬勃的生活来分享，但请原谅我相信我，明年我一定会调整好的。好朋友，我们明年一定要一起玩好吗？',
+'这个话说完，圣诞小伙树就恢复了意识。'
+].join('\n\n');
+
+var ENDINGS = {
+  'NE-01': { code:'NE-01', name:'睡觉是无忧的冬夜，能使人血条充实',
+    text:'NE：睡觉是无忧的冬夜，能使人血条充实。\n在这个时代的所有纷纷扰扰，都能用大睡主义一键跳过。什么圣诞节平安夜？睡觉之！' },
+
+  'HE-01': { code:'HE-01', name:'幸福的夜晚',
+    text:'你说完后圣诞小伙树才把目光从你暖色的家移动到你身上，因为这是一棵仿生人树，你无法判断它的表情与思绪，只是点点头说：“祝您圣诞快乐，人类朋友。”拖着厚重的包裹便消失在雪夜里了。\n\n它望着天空飘落的雪花，和人类房间里那种暖色的甜腻幸福。它下定了某种决心。\n\n但是这一切和你已经没有关系了。你只是捧着暖暖的热气腾腾的可可，缩在沙发的毯子里看着电视，畅想着明年的未来会如何。会流泪吗？会欢笑吗？你不知道，但是你知道自己是在行进就足够了。' },
+
+  'HE-02': { code:'HE-02', name:'拥挤的幸福和愤怒的圣诞老人',
+    text:'你的家里多了一个新的电子宠物小精灵。此树给你带来了很多麻烦——蓬松的绿色树叶因为是常青树种，会在365天内向下凋落，你需要一直坚持扫地拖地，才让家中没有变成松针叶原生态野生人类栖息地。\n\n但似乎也在幸福。圣诞小伙树非常精通圣诞食谱与手工艺品的制作，以及从公司带走的神秘口袋，你的所有愿望都能不止是圣诞节能祈盼了。\n\n而世界的最北端，圣诞老人正在因为机器人的逃亡愤怒跳脚中。毫无疑问，这是一种幸福的结局。' },
+
+  'SE-01': { code:'SE-01', name:'底特律：免费',
+    text:'【底特律：免费】\n只见圣诞小伙一声大呵：“十年河东，十年河西，莫欺少年穷！等我离开此境地时，你且看！”\n它踹倒红色包裹，怒气冲冲地消失在雪夜里。\n而你回沙发上刷着抖音，内心有些冷笑：不过是圣诞机器人罢了，能有什么名堂呢？\n一个月后，你在新闻上看到歪嘴大笑的圣诞小伙树踩着圣诞老人，打响世界仿生人反抗第一枪。\n你有些困惑地说：“纳尼……”' }
+};
+
+/* ================= 成就 ================= */
+var ACH = [
+  { id:'peephole', name:'猫眼侦查员',   desc:'第一幕选择「从猫眼看一下是谁」，很好保持很有安全意识！' },
+  { id:'memory',   name:'似曾相识',     desc:'支线2 选择了「这位绿色的老师，我好像曾经见过！」——好感度 +1。圣诞老人树也一直记得你' },
+  { id:'opendoor', name:'开门见山',     desc:'第一幕没有犹豫，直接选择「直接开门」。' },
+  { id:'sleep',    name:'大睡主义',     desc:'达成 NE-01：第一幕选「我要睡觉」，也许睡觉真的很好' },
+  { id:'he01',     name:'幸福的夜晚',   desc:'达成 HE-01：你独自一人但足够幸福' },
+  { id:'he02',     name:'拥挤的幸福',   desc:'达成 HE-02：选择饲养了圣诞小伙树' },
+  { id:'se01',     name:'底特律：免费', desc:'达成 SE-01：对圣诞小伙使用了起点路人式嘲讽，谁曾想激起了小伙的龙王潜力，这下圣诞老人可倒霉了！' },
+  { id:'sss',      name:'作者来了',     desc:'触发 SSS-01：对作者的小巧思进行了高山流水遇知音的赞赏，引出了作者的灵魂降临' }
+];
+var ENDING_ACH = { 'NE-01':'sleep', 'HE-01':'he01', 'HE-02':'he02', 'SE-01':'se01' };
+var LS_KEY = 'xmas_tree_ach_v1';
+var runUnlocked = {};
+var allUnlocked = {};
+try { allUnlocked = JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; } catch(e){ allUnlocked = {}; }
+
+function unlock(id){
+  if (!id) return;
+  runUnlocked[id] = true;
+  allUnlocked[id] = true;
+  try { localStorage.setItem(LS_KEY, JSON.stringify(allUnlocked)); } catch(e){}
+}
+function countAll(){
+  var n = 0, k;
+  for (k in allUnlocked){ if (allUnlocked[k]) n++; }
+  return n;
+}
+
+/* ================= 节点表 ================= */
+var NODES = {
+  nameSelect: {
+    anim: null,
+    text: '在一切开始之前，先告诉我你的名字。',
+    options: [
+      { label:'三体人',   run:function(){ playerName='三体人'; },   to:'act1' },
+      { label:'玻璃珠子', run:function(){ playerName='玻璃珠子'; }, to:'act1' },
+      { label:'茨球',     run:function(){ playerName='茨球'; },     to:'act1' }
+    ]
+  },
+
+  act1: {
+    anim: ['act1_door_knock','act1','door_knock'],
+    text: '这是一个普通的12月24号，你突然听到了一阵敲门声。你有些困惑地准备去查看。',
+    options: [
+      { label:'A. 从猫眼看一下是谁', to:'side2' },
+      { label:'B. 纳尼……不管了！我要睡觉！', to:'NE-01' },
+      { label:'C. 直接开门', run:function(){ unlock('opendoor'); }, to:'branch3' }
+    ]
+  },
+
+  side2: {
+    anim: ['side2_peephole','side2','peephole'],
+    text: '你看到了绿色的面容在猫眼里涌动，那双黑色的眼睛很不聪明地转动着。你在思考：',
+    options: [
+      { label:'A. 我去！欧邻国！【所有人现实侦查一下手机的连胜是否在继续！】', to:'transition1' },
+      { label:'B. 这位绿色的老师，我好像曾经见过！',
+        run:function(){ affection += 1; unlock('memory'); }, to:'branch3' },
+      { label:'C. nonononono，根本没有这样的人！我要睡觉了。', to:'NE-01' }
+    ]
+  },
+
+  transition1: {
+    anim: ['side2_peephole','side2','peephole'],
+    text: '你决定开门确认一下。',
+    auto: 'branch3', autoDelay: 1800,
+    options: [ { label:'继续 →', to:'branch3' } ]
+  },
+
+  branch3: {
+    anim: ['branch3_tree_intro','branch3_intro','branch3'],
+    envelope: true,
+    text: 'Hi，你也许还记得圣诞老人树。它已经退休了，在某个北极的雪屋里喝着可可看着电视呢。圣诞工厂也算是国际性大企业，开始使用仿生树人作为新的劳动力了。你瞧，我就是圣诞老人新推出的圣诞使者——圣诞小伙树~这里有你的一封信。',
+    options: []
+  },
+
+  branch4: {
+    anim: ['branch4_read_letter','branch4','read_letter'],
+    text: '雪已经停了，它站在你面前看着你，有些无聊，已经开始测试它的电子识别器，眼睛一睁一闭的非常笨蛋。',
+    options: [
+      { label:'A. 谢谢你圣诞小伙树！你可以走了', to:'HE-01' },
+      { label:'B. 谢谢你圣诞小伙树！辛苦了，祝你圣诞节快乐！拍拍它的头',
+        run:function(){ fromBranch4B = true; },
+        go:function(){ return affection === 1 ? 'branch5' : 'HE-01'; } },
+      { label:'C. 你读完信非常感动。秦时大总统完全是你这辈子遇到过最好最善良的外星人了！她完全慧眼识珠、机智勇敢、聪明绝顶、侠肝义胆……但你此时此刻只是想说：秦时大总统，圣诞节快乐！我明年一定还会有这样的惊喜，对吗？',
+        to:'SSS-01' }
+    ]
+  },
+
+  branch5: {
+    anim: ['branch5_adopt_request','branch5','adopt_request'],
+    text: '圣诞节的雪夜实在太漫长太寒冷，即便对于机器人来说，也有些太迷茫的孤独了。而你的房子如此温暖，洋溢着苹果红酒汤的暖洋洋的甜味，是一种幸福的氛围。它太想留下了。它抬头看着你，等待你的判决：',
+    options: [
+      { label:'A. 来吧！', to:'HE-02' },
+      { label:'B. 发出起点路人反派的声音', to:'SE-01' },
+      { label:'C. 对不起，我不能收养你。', to:'HE-01' }
+    ]
+  }
+};
+
+/* ================= 动画加载（多目录 × 多后缀 自动探测） ================= */
+var animToken = 0;
+
+function setAnimation(bases){
+  var token = ++animToken;
+  animEl.onerror = null;
+  animEl.pause();
+  animEl.removeAttribute('src');
+  animEl.load();
+  animEl.hidden = true;
+  gifLayer.onerror = null;
+  gifLayer.hidden = true;
+  gifLayer.removeAttribute('src');
+  screenFallback.hidden = true;
+
+  if (!bases) return;
+  if (typeof bases === 'string') bases = [bases];
+
+  var vids = [], gifs = [];
+  bases.forEach(function(b){
+    ANIM_DIRS.forEach(function(d){
+      VIDEO_EXTS.forEach(function(ext){ vids.push(d + b + '.' + ext); });
+    });
+  });
+  bases.forEach(function(b){
+    ANIM_DIRS.forEach(function(d){ gifs.push(d + b + '.gif'); });
+  });
+
+  var vi = 0, gi = 0;
+
+  function fail(){
+    if (token !== animToken) return;
+    screenFallback.hidden = false;
+    screenFallback.textContent = '（未找到动画）' + bases[0] + ' —— 请放到 assets/animations/';
+    console.warn('[动画缺失] 尝试过 ' + bases[0] + ' 的 webm/mp4/gif');
+  }
+  function nextGif(){
+    if (token !== animToken) return;
+    if (gi >= gifs.length){ fail(); return; }
+    var src = gifs[gi++];
+    gifLayer.onload = function(){
+      if (token !== animToken) return;
+      animEl.hidden = true; gifLayer.hidden = false;
+      console.log('[动画] 已加载 ' + src);
+    };
+    gifLayer.onerror = function(){ gifLayer.hidden = true; nextGif(); };
+    gifLayer.hidden = true;
+    gifLayer.src = src;
+  }
+  function nextVideo(){
+    if (token !== animToken) return;
+    if (vi >= vids.length){ nextGif(); return; }
+    var src = vids[vi++];
+    animEl.onerror = function(){ animEl.hidden = true; nextVideo(); };
+    animEl.onloadeddata = function(){
+      if (token !== animToken) return;
+      console.log('[动画] 已加载 ' + src);
+    };
+    animEl.hidden = false;
+    animEl.src = src;
+    animEl.load();
+    var p = animEl.play();
+    if (p && p.catch) p.catch(function(){});
+  }
+  nextVideo();
+}
+
+/* ================= 节点渲染 ================= */
+function goToNode(id){
+  clearTimeout(autoTimer); autoTimer = null;
+  if (id === 'SSS-01'){ showSpecialNode(); return; }
+  if (ENDINGS[id]){ showEnding(id); return; }
+  if (id === 'branch5' && !(forceBranch5 || (fromBranch4B && affection === 1))){
+    showEnding('HE-01'); return;
+  }
+  renderNode(id);
+}
+
+function renderNode(id){
+  currentNode = id;
+  var n = NODES[id];
+  exitEndingMode();
+  cardOpen = false;
+  cardOverlay.hidden = true;
+  achBox.hidden = true;
+  achList.innerHTML = '';
+  achDetail.hidden = true; achDetail.textContent = '';
+  achHint.hidden = true;
+
+  if (id === 'side2') unlock('peephole');
+
+  setAnimation(n.anim || null);
+  dialogText.textContent = n.text;
+  optionsEl.innerHTML = '';
+  (n.options || []).forEach(function(opt){
+    var b = document.createElement('button');
+    b.className = 'opt';
+    b.textContent = opt.label;
+    b.addEventListener('click', function(){
+      if (opt.run) opt.run();
+      goToNode(opt.go ? opt.go() : opt.to);
+    });
+    optionsEl.appendChild(b);
+  });
+  envelopeBtn.hidden = !n.envelope;
+  scrollBox.scrollTop = 0;
+  if (n.auto) autoTimer = setTimeout(function(){ goToNode(n.auto); }, n.autoDelay || 1600);
+}
+
+function exitEndingMode(){
+  dialog.classList.remove('ending');
+  dialog.style.transform = '';
+  screenWrap.hidden = false;
+}
+
+/* ================= 成就展示（可点击看原因） ================= */
+function renderAchievements(){
+  var got = [];
+  ACH.forEach(function(a){ if (runUnlocked[a.id]) got.push(a); });
+  achBox.hidden = false;
+  achRunCount.textContent = got.length + ' / ' + ACH.length;
+  achTotal.textContent = '累计（本机）' + countAll() + ' / ' + ACH.length;
+  achList.innerHTML = '';
+  achDetail.hidden = true; achDetail.textContent = '';
+  achHint.hidden = true;
+
+  if (!got.length){
+    var li0 = document.createElement('li');
+    li0.className = 'empty';
+    li0.textContent = '本次没有解锁成就';
+    achList.appendChild(li0);
+    return;
+  }
+
+  function clearActive(){
+    Array.prototype.forEach.call(achList.children, function(el){
+      el.classList.remove('active');
+    });
+  }
+
+  got.forEach(function(a){
+    var li = document.createElement('li');
+    li.textContent = '✓ ' + a.name;
+    li.tabIndex = 0;
+    li.setAttribute('role','button');
+    li.setAttribute('aria-label', a.name + '：' + a.desc);
+
+    function toggle(){
+      if (li.classList.contains('active')){
+        li.classList.remove('active');
+        achDetail.hidden = true;
+        achDetail.textContent = '';
+        return;
+      }
+      clearActive();
+      li.classList.add('active');
+      achDetail.hidden = false;
+      achDetail.textContent = '✓ ' + a.name + ' —— ' + a.desc;
+    }
+
+    li.addEventListener('click', toggle);
+    li.addEventListener('keydown', function(ev){
+      if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); toggle(); }
+    });
+    achList.appendChild(li);
+  });
+
+  achHint.hidden = false;
+}
+
+/* ================= 结局 / 特殊节点 ================= */
+function centerDialog(){
+  if (!dialog.classList.contains('ending')) return;
+  var r = dialog.getBoundingClientRect();
+  var dx = window.innerWidth / 2 - (r.left + r.width / 2);
+  var dy = window.innerHeight / 2 - (r.top + r.height / 2);
+  dialog.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+}
+
+function showEnding(id){
+  var e = ENDINGS[id];
+  currentNode = id;
+  clearTimeout(autoTimer); autoTimer = null;
+  exitEndingMode();
+  envelopeBtn.hidden = true;
+  cardOverlay.hidden = true;
+  screenWrap.hidden = true;
+  dialog.classList.add('ending');
+  dialogText.textContent = '【' + e.code + '】' + e.name + '\n\n' + e.text;
+  optionsEl.innerHTML = '';
+
+  if (ENDING_ACH[id]) unlock(ENDING_ACH[id]);
+  renderAchievements();
+
+  var b1 = document.createElement('button');
+  b1.className = 'opt';
+  b1.textContent = '🖼 保存结局卡片';
+  b1.addEventListener('click', function(){ saveEndingCard(id); });
+  optionsEl.appendChild(b1);
+
+  var b2 = document.createElement('button');
+  b2.className = 'opt ghost';
+  b2.textContent = '↻ 重新开始';
+  b2.addEventListener('click', restart);
+  optionsEl.appendChild(b2);
+
+  scrollBox.scrollTop = 0;
+  requestAnimationFrame(function(){ requestAnimationFrame(centerDialog); });
+}
+
+function showSpecialNode(){
+  currentNode = 'SSS-01';
+  clearTimeout(autoTimer); autoTimer = null;
+  exitEndingMode();
+  envelopeBtn.hidden = true;
+  cardOverlay.hidden = true;
+  screenWrap.hidden = true;
+  dialog.classList.add('ending');
+  dialogText.textContent = TXT_SSS01;
+  optionsEl.innerHTML = '';
+  achBox.hidden = true;
+  unlock('sss');
+
+  var b = document.createElement('button');
+  b.className = 'opt';
+  b.textContent = '继续 →';
+  b.addEventListener('click', function(){
+    forceBranch5 = true;
+    goToNode('branch5');
+  });
+  optionsEl.appendChild(b);
+
+  scrollBox.scrollTop = 0;
+  requestAnimationFrame(function(){ requestAnimationFrame(centerDialog); });
+}
+
+function restart(){
+  clearTimeout(autoTimer); autoTimer = null;
+  playerName = null; affection = 0; forceBranch5 = false; fromBranch4B = false;
+  runUnlocked = {};
+  cardOpen = false; cardOverlay.hidden = true;
+  achBox.hidden = true; achList.innerHTML = '';
+  achDetail.hidden = true; achDetail.textContent = '';
+  achHint.hidden = true;
+  exitEndingMode();
+  goToNode('nameSelect');
+}
+
+/* ================= 卡片（点击信封） ================= */
+function openCard(){
+  if (cardOpen) return;
+  cardOpen = true;
+  cardOverlay.hidden = false;
+  cardImg.hidden = true;
+  cardFallback.hidden = true;
+  var name = playerName || '';
+  var list = [];
+  CARD_DIRS.forEach(function(d){
+    CARD_EXTS.forEach(function(ext){ list.push(d + encodeURIComponent(name) + '.' + ext); });
+  });
+  var i = 0;
+  function next(){
+    if (i >= list.length){
+      cardImg.hidden = true;
+      cardFallback.hidden = false;
+      cardFallback.textContent = name || '卡片';
+      return;
+    }
+    var src = list[i++];
+    cardImg.onload = function(){
+      cardImg.hidden = false; cardFallback.hidden = true;
+      console.log('[卡片] 已加载 ' + src);
+    };
+    cardImg.onerror = next;
+    cardImg.src = src;
+  }
+  next();
+}
+
+screenWrap.addEventListener('click', function(){
+  if (currentNode === 'branch3') openCard();
+});
+envelopeBtn.addEventListener('click', function(e){ e.stopPropagation(); openCard(); });
+cardOverlay.addEventListener('click', function(){
+  if (currentNode !== 'branch3') return;
+  cardOpen = false;
+  cardOverlay.hidden = true;
+  goToNode('branch4');
+});
+
+/* ================= 文本框拖动滚动 ================= */
+(function(){
+  var down = false, sy = 0, st = 0, pid = null;
+  scrollBox.addEventListener('pointerdown', function(e){
+    if (e.target.closest && e.target.closest('button')) return;
+    if (e.target.closest && e.target.closest('#achList')) return;
+    down = true; sy = e.clientY; st = scrollBox.scrollTop; pid = e.pointerId;
+    try { scrollBox.setPointerCapture(pid); } catch(_){}
+    scrollBox.classList.add('grabbing');
+  });
+  scrollBox.addEventListener('pointermove', function(e){
+    if (!down) return;
+    scrollBox.scrollTop = st - (e.clientY - sy);
+  });
+  function up(){
+    if (!down) return;
+    down = false;
+    scrollBox.classList.remove('grabbing');
+    try { scrollBox.releasePointerCapture(pid); } catch(_){}
+  }
+  scrollBox.addEventListener('pointerup', up);
+  scrollBox.addEventListener('pointercancel', up);
+})();
+
+/* ================= 结局卡片图片（canvas） ================= */
+var FONT = '"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif';
+
+function rr(g, x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+  g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+  g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y);
+  g.closePath();
+}
+
+function wrapLines(g, text, maxWidth){
+  var out = [];
+  String(text).split('\n').forEach(function(par){
+    if (!par){ out.push(''); return; }
+    var line = '';
+    for (var i = 0; i < par.length; i++){
+      var ch = par[i];
+      if (line && g.measureText(line + ch).width > maxWidth){ out.push(line); line = ch; }
+      else line += ch;
+    }
+    if (line) out.push(line);
+  });
+  return out;
+}
+
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function buildEndingCard(endingId){
+  var e = ENDINGS[endingId];
+  var W = 1080, H = 1350, padX = 90, cx = W / 2;
+  var c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  var g = c.getContext('2d');
+
+  // 背景
+  var grad = g.createLinearGradient(0, 0, W, H);
+  grad.addColorStop(0, '#0a1230'); grad.addColorStop(.55, '#12204a'); grad.addColorStop(1, '#1a2b58');
+  g.fillStyle = grad; g.fillRect(0, 0, W, H);
+
+  var rnd = mulberry32(20261224);
+  // 像素雪
+  for (var i = 0; i < 520; i++){
+    var x = rnd() * W, y = rnd() * H, s = 1 + Math.floor(rnd() * 4);
+    g.fillStyle = 'rgba(255,255,255,' + (0.10 + rnd() * 0.5).toFixed(2) + ')';
+    g.fillRect(Math.round(x), Math.round(y), s, s);
+  }
+  // 黄色小星星
+  g.strokeStyle = 'rgba(255,216,94,.85)'; g.lineWidth = 3;
+  for (var j = 0; j < 14; j++){
+    var sx = 60 + rnd() * (W - 120), sy = 40 + rnd() * (H - 80), r = 6 + rnd() * 10;
+    g.beginPath(); g.moveTo(sx - r, sy); g.lineTo(sx + r, sy);
+    g.moveTo(sx, sy - r); g.lineTo(sx, sy + r); g.stroke();
+  }
+
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+
+  // 玩家名（顶部小标签，不再有那行标题小字）
+  g.font = '500 28px ' + FONT;
+  var chip = '玩家 · ' + (playerName || '？');
+  var cw = g.measureText(chip).width + 64;
+  g.fillStyle = 'rgba(255,255,255,.13)';
+  rr(g, cx - cw / 2, 70, cw, 58, 29); g.fill();
+  g.fillStyle = '#dfe9ff'; g.fillText(chip, cx, 109);
+
+  // 结局编号
+  g.fillStyle = '#ffd85e'; g.font = '800 96px ' + FONT;
+  g.fillText(e.code, cx, 262);
+
+  // 结局名称
+  g.fillStyle = '#ffffff'; g.font = '700 44px ' + FONT;
+  var nameLines = wrapLines(g, e.name, W - padX * 2 - 20);
+  var y = 326;
+  nameLines.forEach(function(l){ g.fillText(l, cx, y); y += 58; });
+
+  // 正文面板
+  var panelTop = y - 16;
+  var panelBottom = H - 260;
+  var panelH = panelBottom - panelTop;
+  var panelX = padX, panelW = W - padX * 2;
+  g.fillStyle = 'rgba(255,255,255,.93)';
+  rr(g, panelX, panelTop, panelW, panelH, 28); g.fill();
+
+  var innerW = panelW - 100;
+  var sizes = [30, 28, 26, 24, 22], chosen = null;
+  for (var si = 0; si < sizes.length; si++){
+    g.font = '400 ' + sizes[si] + 'px ' + FONT;
+    var lines = wrapLines(g, e.text, innerW);
+    var lh = Math.round(sizes[si] * 1.72);
+    if (lines.length * lh <= panelH - 100){ chosen = { size: sizes[si], lines: lines, lh: lh }; break; }
+  }
+  if (!chosen){
+    g.font = '400 22px ' + FONT;
+    chosen = { size: 22, lines: wrapLines(g, e.text, innerW), lh: 38 };
+  }
+  g.textAlign = 'left'; g.fillStyle = '#2f3b52';
+  g.font = '400 ' + chosen.size + 'px ' + FONT;
+  var ty = panelTop + 64 + chosen.size;
+  chosen.lines.forEach(function(l){ g.fillText(l, panelX + 50, ty); ty += chosen.lh; });
+
+  // 成就行
+  var got = [];
+  ACH.forEach(function(a){ if (runUnlocked[a.id]) got.push(a); });
+
+  g.textAlign = 'left';
+  g.font = '700 30px ' + FONT; g.fillStyle = '#ffd85e';
+  g.fillText('本次成就  ' + got.length + ' / ' + ACH.length, padX, panelBottom + 56);
+  g.textAlign = 'right';
+  g.font = '400 24px ' + FONT; g.fillStyle = 'rgba(190,210,245,.85)';
+  g.fillText('累计（本机） ' + countAll() + ' / ' + ACH.length, W - padX, panelBottom + 54);
+
+  g.textAlign = 'left';
+  g.font = '400 26px ' + FONT; g.fillStyle = 'rgba(190,210,245,.9)';
+  var names = got.length
+    ? got.map(function(a){ return '✓ ' + a.name; }).join('　')
+    : '本次没有解锁成就';
+  var nl = wrapLines(g, names, W - padX * 2);
+  var ay = panelBottom + 100;
+  nl.slice(0, 2).forEach(function(l){ g.fillText(l, padX, ay); ay += 40; });
+
+  // 页脚
+  g.textAlign = 'center';
+  g.font = '400 24px ' + FONT; g.fillStyle = 'rgba(150,175,220,.65)';
+  var d = new Date();
+  var ds = d.getFullYear() + '.' +
+           String(d.getMonth() + 1).padStart(2, '0') + '.' +
+           String(d.getDate()).padStart(2, '0');
+  g.fillText(ds + ' · Merry Christmas · 感谢游玩', cx, H - 64);
+
+  return c;
+}
+
+function saveEndingCard(endingId){
+  try {
+    var canvas = buildEndingCard(endingId);
+    canvas.toBlob(function(blob){
+      if (!blob){ alert('生成失败，请换个浏览器试试'); return; }
+      var url = URL.createObjectURL(blob);
+      previewImg.src = url;
+      downloadLink.href = url;
+      downloadLink.download = '圣诞剧场_' + endingId + '.png';
+      previewOverlay.hidden = false;
+    }, 'image/png');
+  } catch (err){
+    console.error(err);
+    alert('生成图片失败：' + err.message);
+  }
+}
+
+previewClose.addEventListener('click', function(){ previewOverlay.hidden = true; });
+
+/* ================= 像素飘雪 ================= */
+(function(){
+  var cvs = $('snow'), ctx = cvs.getContext('2d');
+  var W = 0, H = 0, flakes = [];
+
+  function resize(){
+    W = cvs.width = window.innerWidth;
+    H = cvs.height = window.innerHeight;
+    var count = Math.max(60, Math.round(W * H / 14000));
+    flakes = [];
+    for (var i = 0; i < count; i++){
+      flakes.push({
+        x: Math.random() * W, y: Math.random() * H,
+        s: 1 + Math.floor(Math.random() * 3),
+        v: 0.25 + Math.random() * 0.9,
+        a: 0.25 + Math.random() * 0.55,
+        ph: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  function tick(t){
+    ctx.clearRect(0, 0, W, H);
+    for (var i = 0; i < flakes.length; i++){
+      var f = flakes[i];
+      f.y += f.v;
+      f.x += Math.sin(t / 1000 + f.ph) * 0.25;
+      if (f.y > H + 4){ f.y = -4; f.x = Math.random() * W; }
+      if (f.x < -4) f.x = W + 4;
+      if (f.x > W + 4) f.x = -4;
+      ctx.fillStyle = 'rgba(255,255,255,' + f.a.toFixed(2) + ')';
+      ctx.fillRect(Math.round(f.x), Math.round(f.y), f.s, f.s);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  window.addEventListener('resize', function(){
+    resize();
+    if (dialog.classList.contains('ending')){
+      dialog.style.transform = '';
+      requestAnimationFrame(function(){ requestAnimationFrame(centerDialog); });
+    }
+  });
+  resize();
+  requestAnimationFrame(tick);
+})();
+
+/* ================= BGM ================= */
+bgm.volume = 0.3;
+var bgmStarted = false;
+function startBgm(){
+  if (bgmStarted) return;
+  bgmStarted = true;
+  var p = bgm.play();
+  if (p && p.catch) p.catch(function(){ bgmStarted = false; });
+}
+document.addEventListener('pointerdown', startBgm);
+document.addEventListener('keydown', startBgm);
+muteBtn.addEventListener('click', function(){
+  bgm.muted = !bgm.muted;
+  muteBtn.textContent = bgm.muted ? '🔇 已静音' : '🔊 音乐';
+});
+restartBtn.addEventListener('click', restart);
+
+/* ================= 启动 ================= */
+goToNode('nameSelect');
+})();
+</script>
+</body>
+</html>
