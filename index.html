@@ -6,6 +6,7 @@
 <title>圣诞小伙树 · 圣诞互动剧场</title>
 <style>
   *{box-sizing:border-box}
+  [hidden]{display:none !important}
   html,body{height:100%}
   body{margin:0;min-height:100%;color:#eaf1ff;overflow-x:hidden;
     font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,-apple-system,sans-serif;
@@ -28,14 +29,13 @@
   #anim{display:block}
   #gifLayer{pointer-events:none}
   .fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
-            padding:20px;font-size:14px;color:#9fb2d8;letter-spacing:.5px;
-            background:repeating-linear-gradient(45deg,#0e1730,#0e1730 14px,#111c3a 14px,#111c3a 28px)}
+            padding:20px;font-size:14px;color:#9fb2d8;letter-spacing:.5px;background:transparent}
   #envelopeBtn{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);font:inherit;font-size:15px;
                padding:10px 18px;border-radius:999px;cursor:pointer;border:none;color:#243;
                background:rgba(255,255,255,.92);box-shadow:0 8px 24px rgba(0,0,0,.4)}
 
   #dialog{flex:1 1 auto;min-width:0;min-height:0;max-width:520px;display:flex;
-          background:rgba(255,255,255,.86);color:#333;border-radius:20px;padding:22px 22px 20px;
+          background:rgba(255,255,255,.86);color:#333;border-radius:0;padding:22px 22px 20px;
           box-shadow:0 20px 60px rgba(0,0,0,.45),inset 0 0 0 2px rgba(255,255,255,.55);
           transition:transform .55s cubic-bezier(.22,.68,.35,1),max-width .35s ease,width .35s ease,max-height .35s ease}
   #scrollBox{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:6px;cursor:grab;scrollbar-width:thin}
@@ -70,17 +70,22 @@
   #dialog.ending #dialogText{font-size:16.5px}
 
   #cardOverlay{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;
-               background:rgba(3,6,16,.88);cursor:pointer;padding:14px}
+               background:rgba(3,6,16,.92);cursor:default;padding:14px}
   #cardOverlay[hidden]{display:none}
-  .cardInner{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  .cardInner{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
              width:100%;height:100%}
-  #cardImg{display:block;max-width:96vw;max-height:82vh;width:auto;height:auto;
-           border-radius:16px;background:#fff;object-fit:contain;
-           box-shadow:0 30px 90px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.08)}
-  #cardFallback{width:min(96vw,1400px);max-height:82vh;aspect-ratio:16/9;border-radius:16px;
+  #cardImg{display:block;max-width:96vw;max-height:78vh;width:auto;height:auto;
+           border-radius:16px;background:transparent;object-fit:contain;
+           box-shadow:0 30px 90px rgba(0,0,0,.7)}
+  #cardFallback{width:min(96vw,1400px);max-height:78vh;aspect-ratio:16/9;border-radius:16px;
                 display:flex;align-items:center;justify-content:center;font-size:36px;color:#2b3a5c;
                 background:rgba(255,255,255,.94)}
   .cardHint{color:#cfd9ee;font-size:13px;letter-spacing:1px;text-align:center}
+  .cardBtns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  .cardBtns a,.cardBtns button{font:inherit;font-size:15px;padding:10px 20px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.16);color:#eaf1ff;
+    text-decoration:none;cursor:pointer}
+  .cardBtns a:hover,.cardBtns button:hover{background:rgba(255,255,255,.28)}
 
   #previewOverlay{position:fixed;inset:0;z-index:40;background:rgba(4,8,20,.86);
                   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
@@ -95,7 +100,7 @@
     #screenWrap{height:min(56vh,92vw)}
     #dialog{max-width:92vw;width:92vw}
     #dialog.ending{width:92vw;max-width:92vw}
-    #cardImg{max-width:98vw;max-height:78vh}
+    #cardImg{max-width:98vw;max-height:70vh}
   }
 </style>
 </head>
@@ -134,7 +139,11 @@
   <div class="cardInner">
     <img id="cardImg" alt="卡片">
     <div id="cardFallback" hidden></div>
-    <p class="cardHint">点击任意处继续 · 手机横屏看更大</p>
+    <div class="cardBtns">
+      <a id="cardDownload" download>⬇ 保存这张卡片</a>
+      <button id="cardClose">关闭信封 →</button>
+    </div>
+    <p class="cardHint">先保存，再关闭，继续故事</p>
   </div>
 </div>
 
@@ -165,7 +174,8 @@ var screenWrap = $('screenWrap'), dialog = $('dialog'), scrollBox = $('scrollBox
 var dialogText = $('dialogText'), optionsEl = $('options');
 var animEl = $('anim'), gifLayer = $('gifLayer'), screenFallback = $('screenFallback');
 var envelopeBtn = $('envelopeBtn'), cardOverlay = $('cardOverlay'), cardImg = $('cardImg');
-var cardFallback = $('cardFallback'), bgm = $('bgm'), muteBtn = $('muteBtn'), restartBtn = $('restartBtn');
+var cardFallback = $('cardFallback'), cardClose = $('cardClose'), cardDownload = $('cardDownload');
+var bgm = $('bgm'), muteBtn = $('muteBtn'), restartBtn = $('restartBtn');
 var achBox = $('achBox'), achList = $('achList'), achRunCount = $('achRunCount'), achTotal = $('achTotal');
 var achDetail = $('achDetail'), achHint = $('achHint');
 var previewOverlay = $('previewOverlay'), previewImg = $('previewImg');
@@ -595,6 +605,8 @@ function openCard(){
   cardOverlay.hidden = false;
   cardImg.hidden = true;
   cardFallback.hidden = true;
+  cardDownload.hidden = true;
+  cardDownload.removeAttribute('href');
   var name = playerName || '';
   var list = [];
   CARD_DIRS.forEach(function(d){
@@ -611,6 +623,10 @@ function openCard(){
     var src = list[i++];
     cardImg.onload = function(){
       cardImg.hidden = false; cardFallback.hidden = true;
+      cardDownload.hidden = false;
+      cardDownload.href = src;
+      var m = /\.([a-z0-9]+)$/i.exec(src);
+      cardDownload.download = (name || '卡片') + '.' + (m ? m[1] : 'png');
       console.log('[卡片] 已加载 ' + src);
     };
     cardImg.onerror = next;
@@ -623,7 +639,8 @@ screenWrap.addEventListener('click', function(){
   if (currentNode === 'branch3') openCard();
 });
 envelopeBtn.addEventListener('click', function(e){ e.stopPropagation(); openCard(); });
-cardOverlay.addEventListener('click', function(){
+
+cardClose.addEventListener('click', function(){
   if (currentNode !== 'branch3') return;
   cardOpen = false;
   cardOverlay.hidden = true;
@@ -814,7 +831,7 @@ previewClose.addEventListener('click', function(){ previewOverlay.hidden = true;
   function resize(){
     W = cvs.width = window.innerWidth;
     H = cvs.height = window.innerHeight;
-    var count = Math.max(60, Math.round(W * H / 14000));
+    var count = Math.max(120, Math.round(W * H / 9000));
     flakes = [];
     for (var i = 0; i < count; i++){
       flakes.push({
